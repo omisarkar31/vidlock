@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>অ্যাডমিন</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>⚙️ অ্যাডমিন প্যানেল</h1><a href="/" style="color:var(--pr)">ইউজার প্যানেল</a></header><main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k==='on'?Object.entries(a.on).forEach(([x,f])=>e.addEventListener(x,f)):e[k]=a[k];c.flat().forEach(x=>x!=null&&e.append(x.nodeType?x:document.createTextNode(x)));return e};
+const f={},fld=(k,l,t='text',ph='')=>h('div',{},h('label',{},l),f[k]=h('input',{type:t,placeholder:ph}));
+async function boot(){
+  const me=(await (await fetch('/api/me')).json()).user;
+  app.replaceChildren();
+  if(!me||!me.admin)return app.append(h('div',{className:'msg'},'অ্যাডমিন হিসেবে লগইন করুন (আগে ইউজার প্যানেল থেকে লগইন)।'));
+  const st=h('div',{className:'mu'}),bar=h('div',{className:'bar'},h('i',{style:'width:0'}));
+  const btn=h('button',{on:{click:()=>{
+    const fd=new FormData();
+    fd.append('title',f.title.value);fd.append('adLink',f.adLink.value);fd.append('adCount',f.adCount.value);fd.append('adMin',f.adMin.value);
+    if(f.thumb.files[0])fd.append('thumb',f.thumb.files[0]);if(f.video.files[0])fd.append('video',f.video.files[0]);
+    const x=new XMLHttpRequest();x.open('POST','/api/admin/videos');btn.disabled=true;
+    x.upload.onprogress=e=>{bar.firstChild.style.width=(e.loaded/e.total*100)+'%';st.textContent='আপলোড '+Math.round(e.loaded/e.total*100)+'%'};
+    x.onload=()=>{btn.disabled=false;const j=JSON.parse(x.responseText||'{}');if(x.status==200){st.textContent='✅ যোগ হয়েছে';boot()}else st.textContent=j.error||'ব্যর্থ'};
+    x.onerror=()=>{btn.disabled=false;st.textContent='নেটওয়ার্ক ত্রুটি'};x.send(fd);
+  }}},'আপলোড করুন');
+  app.append(h('div',{className:'card'},h('div',{className:'body'},h('h3',{},'নতুন ভিডিও'),
+    fld('title','টাইটেল'),fld('thumb','থাম্বনেইল (ছবি)','file'),fld('video','ভিডিও ফাইল','file'),
+    fld('adLink','অ্যাড লিংক (https://… — Adsgram চালু থাকলে ফাঁকা রাখা যায়)','url','https://'),
+    h('div',{className:'row'},fld('adCount','কয়টি অ্যাড','number','3'),fld('adMin','প্রতি অ্যাড কত মিনিট','number','0.5')),
+    h('div',{style:'height:12px'}),bar,btn,st)));
+  const list=await (await fetch('/api/admin/videos')).json();
+  app.append(h('h3',{},'সব ভিডিও ('+list.length+')'));
+  list.forEach(v=>{const d=h('button',{className:'d',on:{click:async()=>{
+    if(d.dataset.s!=='1'){d.dataset.s='1';d.textContent='নিশ্চিত? আবার চাপুন';return}
+    await fetch('/api/admin/videos/'+v.id,{method:'DELETE'});boot()}}},'ডিলিট');
+    app.append(h('div',{className:'card',style:'margin-bottom:10px'},h('div',{className:'body'},h('h3',{},v.title),h('div',{className:'mu'},`অ্যাড: ${v.adCount}টি × ${v.adMin} মিনিট`),h('div',{style:'height:8px'}),d)))});
+}
+boot();
+</script></body></html>

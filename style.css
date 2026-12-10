@@ -1,0 +1,15 @@
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b1f2a;--mu:#667085;--pr:#5b4dff;--ok:#12a150;--bd:#e3e6ee;--er:#d92d20}
+@media(prefers-color-scheme:dark){:root{--bg:#10121a;--card:#1a1e2b;--tx:#eef0f6;--mu:#98a2b3;--bd:#2a3042;--pr:#8c82ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Noto Sans Bengali",sans-serif;line-height:1.5}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0}main{max-width:720px;margin:0 auto;padding:14px}
+.grid{display:grid;gap:14px}.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.th{position:relative;aspect-ratio:16/9;background:#000 center/cover no-repeat}
+.lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font-size:34px}
+.body{padding:12px}.body h3{margin:0 0 6px;font-size:16px}.mu{color:var(--mu);font-size:13px}.ok{color:var(--ok)}.er{color:var(--er)}
+button{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.d{background:var(--er)}button:disabled{opacity:.5}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--pr)}
+video{width:100%;display:block;background:#000}label{display:block;font-size:13px;margin:10px 0 4px}
+input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+.row{display:flex;gap:8px}.row>*{flex:1}.msg{padding:24px 8px;text-align:center;color:var(--mu)}
