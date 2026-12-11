@@ -4,55 +4,68 @@
 <script src="https://sad.adsgram.ai/js/sad.min.js"></script></head>
 <body><header><h1>🎬 ভিডিও আনলক</h1><div id="nav"></div></header><main id="app"></main>
 <script>
-const $=document.getElementById.bind(document),app=$('app'),nav=$('nav');
+const app=document.getElementById('app');
 const TG=window.Telegram&&Telegram.WebApp,INIT=(TG&&TG.initData)||'';if(TG){TG.ready();TG.expand()}
-let CFG={};
-const api=async(u,b)=>{const hd={'Content-Type':'application/json'};if(INIT)hd['x-init-data']=INIT;const r=await fetch(u,b?{method:'POST',headers:hd,body:JSON.stringify(b)}:{headers:hd});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'ত্রুটি'),{status:r.status});return j};
+let CFG={},videos=[],run={};
+const api=async(u,b)=>{const hd={'Content-Type':'application/json'};if(INIT)hd['x-init-data']=INIT;
+  const r=await fetch(u,b?{method:'POST',headers:hd,body:JSON.stringify(b)}:{headers:hd});const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error||'ত্রুটি'),{status:r.status,code:j.code});return j};
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k==='on'?Object.entries(a.on).forEach(([x,f])=>e.addEventListener(x,f)):e[k]=a[k];c.flat().forEach(x=>x!=null&&e.append(x.nodeType?x:document.createTextNode(x)));return e};
 const fmt=ms=>{const s=Math.floor(ms/1e3);return Math.floor(s/3600)+' ঘণ্টা '+Math.floor(s%3600/60)+' মিনিট'};
-let videos=[],run={},me=null;
-async function boot(){try{CFG=await api('/api/config')}catch{}try{me=(await api('/api/me')).user}catch{}me?load():login()}
-function login(){
-  nav.replaceChildren();app.replaceChildren();
-  const n=h('input',{placeholder:'ইউজারনেম'}),p=h('input',{type:'password',placeholder:'পাসওয়ার্ড'}),m=h('div',{className:'er'});
-  const go=u=>async()=>{try{await api(u,{name:n.value.trim(),pass:p.value});boot()}catch(e){m.textContent=e.message}};
-  app.append(h('div',{className:'card'},h('div',{className:'body'},h('h3',{},'লগইন / রেজিস্টার'),n,h('div',{style:'height:8px'}),p,h('div',{style:'height:10px'}),
-    h('div',{className:'row'},h('button',{on:{click:go('/api/login')}},'লগইন'),h('button',{className:'g',on:{click:go('/api/register')}},'নতুন একাউন্ট')),m)));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const openAd=u=>TG&&TG.openLink?TG.openLink(u):window.open(u,'_blank','noopener');
+
+async function boot(){
+  try{CFG=await api('/api/config')}catch{}
+  if(!INIT){app.replaceChildren(h('div',{className:'msg'},'এই অ্যাপ Telegram-এর ভেতর থেকে খুলুন।',CFG.bot?h('div',{style:'margin-top:12px'},h('a',{href:'https://t.me/'+CFG.bot,style:'color:var(--pr)'},'@'+CFG.bot+' খুলুন')):''));return}
+  load();setInterval(()=>{if(!Object.values(run).some(r=>r.busy||r.sec!=null))load()},60000);
 }
-async function load(){
-  try{videos=await api('/api/videos')}catch(e){if(e.status===401)return login()}
-  render();
-}
+async function load(){try{videos=await api('/api/videos')}catch(e){app.replaceChildren(h('div',{className:'msg er'},e.message));return}render()}
+
 function render(){
-  nav.replaceChildren(INIT?h('span',{className:'mu'},'Telegram'):h('button',{className:'g',on:{click:async()=>{await api('/api/logout',{});boot()}}},'লগআউট'));
   app.replaceChildren();
   if(!videos.length)return app.append(h('div',{className:'msg'},'এখনো কোনো ভিডিও নেই।'));
   const g=h('div',{className:'grid'});
   videos.forEach(v=>{
     const r=run[v.id]||{},card=h('div',{className:'card'}),body=h('div',{className:'body'},h('h3',{},v.title));
+    const th=h('div',{className:'th',style:`background-image:url(${v.thumb})`});
     if(v.remaining>0){
-      card.append(h('video',{controls:true,preload:'metadata',poster:v.thumb,src:v.stream}));
-      body.append(h('div',{className:'ok'},'✅ আনলক আছে — বাকি '+fmt(v.remaining)));
+      th.append(h('div',{className:'lock',style:'background:rgba(0,0,0,.25)'},'▶'));card.append(th);
+      body.append(h('div',{className:'ok'},'✅ আনলক আছে — বাকি '+fmt(v.remaining)),
+        h('div',{className:'er'},r.err||''),
+        h('div',{style:'height:8px'}),
+        h('button',{disabled:!!r.busy,on:{click:()=>watch(v)}},v.sent?'চ্যাটে ভিডিও আছে — চ্যাট খুলুন':r.busy?'পাঠানো হচ্ছে…':'ভিডিও দেখুন (চ্যাটে আসবে)'));
+      if(r.start&&CFG.bot)body.append(h('div',{style:'height:8px'}),h('button',{className:'g',on:{click:()=>TG.openTelegramLink('https://t.me/'+CFG.bot+'?start=1')}},'বট চালু করুন'));
     }else{
-      card.append(h('div',{className:'th',style:`background-image:url(${v.thumb})`},h('div',{className:'lock'},'🔒')));
-      const frac=(v.done+(r.sec!=null?1-r.sec/r.total:0))/v.adCount;
-      body.append(h('div',{className:'mu'},`আনলক করতে ${v.adCount}টি অ্যাড দেখুন (প্রতিটি ${v.adMin} মিনিট)`),
+      th.append(h('div',{className:'lock'},'🔒'));card.append(th);
+      const frac=(v.done+(r.sec!=null&&r.total?1-r.sec/r.total:0))/v.adCount;
+      body.append(h('div',{className:'mu'},CFG.adsgram?`আনলক করতে ${v.adCount}টি অ্যাড দেখুন`:`আনলক করতে ${v.adCount}টি অ্যাড দেখুন (প্রতিটি ${v.adMin} মিনিট)`),
         h('div',{className:'bar'},h('i',{style:`width:${Math.min(100,frac*100)}%`})),
         h('div',{className:'er'},r.err||''),
-        h('button',{disabled:r.sec!=null,on:{click:()=>ad(v)}},r.sec!=null?`অ্যাড চলছে… ${r.sec} সেকেন্ড`:`অ্যাড দেখুন (${v.done}/${v.adCount})`));
+        h('button',{disabled:r.sec!=null,on:{click:()=>ad(v)}},r.sec!=null?(r.total>1?`অ্যাড চলছে… ${r.sec} সেকেন্ড`:'অ্যাড চলছে…'):`অ্যাড দেখুন (${v.done}/${v.adCount})`));
     }
     card.append(body);g.append(card);
   });
   app.append(g);
 }
-const openAd=u=>TG&&TG.openLink?TG.openLink(u):window.open(u,'_blank','noopener');
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function watch(v){
+  if(v.sent){TG.close();return}
+  const r=run[v.id]={busy:1};render();
+  try{
+    await new Promise(res=>{try{TG.requestWriteAccess?TG.requestWriteAccess(()=>res()):res()}catch{res()}});
+    await api('/api/watch',{videoId:v.id});
+    TG.close();
+  }catch(e){run[v.id]={err:e.code==='need_start'?'আগে বটে /start চাপুন, তারপর আবার চেষ্টা করুন':e.message,start:e.code==='need_start'};}
+  render();
+}
+
 async function ad(v){
   const r=run[v.id]={};
   try{
     if(CFG.adsgram){
       if(!window.Adsgram)throw new Error('অ্যাড লোড হয়নি');
-      r.sec=0;r.total=1;render();
+      r.sec=0;r.total=0;render();
       const res=await window.Adsgram.init({blockId:CFG.adsgram}).show();
       if(!res.done)throw new Error('অ্যাড শেষ পর্যন্ত দেখা হয়নি');
       let err;for(let i=0;i<6;i++){try{await api('/api/ad/complete',{videoId:v.id});err=null;break}catch(e){err=e;await sleep(1000)}}
@@ -61,9 +74,9 @@ async function ad(v){
     }
     const s=await api('/api/ad/start',{videoId:v.id});
     if(s.adLink)openAd(s.adLink);
-    r.total=r.sec=s.seconds;render();
+    r.total=r.sec=s.seconds;const t0=Date.now();render();
     const t=setInterval(async()=>{
-      r.sec--;
+      r.sec=Math.max(0,s.seconds-Math.floor((Date.now()-t0)/1000));
       if(r.sec>0)return render();
       clearInterval(t);
       try{await api('/api/ad/complete',{videoId:v.id});delete run[v.id];await load()}
@@ -71,6 +84,5 @@ async function ad(v){
     },1000);
   }catch(e){r.sec=null;r.err=e.message||'অ্যাড দেখানো যায়নি';render()}
 }
-setInterval(()=>{if(!Object.values(run).some(r=>r.sec!=null))load()},60000);
 boot();
 </script></body></html>

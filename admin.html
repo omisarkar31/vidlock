@@ -1,34 +1,47 @@
 <!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>অ্যাডমিন</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head>
-<body><header><h1>⚙️ অ্যাডমিন প্যানেল</h1><a href="/" style="color:var(--pr)">ইউজার প্যানেল</a></header><main id="app"></main>
+<body><header><h1>⚙️ অ্যাডমিন প্যানেল</h1><button class="g" id="out" style="display:none">লগআউট</button></header><main id="app"></main>
 <script>
-const app=document.getElementById('app');
+const app=document.getElementById('app'),out=document.getElementById('out');
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k==='on'?Object.entries(a.on).forEach(([x,f])=>e.addEventListener(x,f)):e[k]=a[k];c.flat().forEach(x=>x!=null&&e.append(x.nodeType?x:document.createTextNode(x)));return e};
-const f={},fld=(k,l,t='text',ph='')=>h('div',{},h('label',{},l),f[k]=h('input',{type:t,placeholder:ph}));
-async function boot(){
-  const me=(await (await fetch('/api/me')).json()).user;
+const J=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'ত্রুটি');return j};
+const toJpeg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=640;c.height=360;const x=c.getContext('2d'),s=Math.max(640/i.width,360/i.height),w=i.width*s,hh=i.height*s;x.drawImage(i,(640-w)/2,(360-hh)/2,w,hh);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=URL.createObjectURL(f)});
+function loginView(){
   app.replaceChildren();
-  if(!me||!me.admin)return app.append(h('div',{className:'msg'},'অ্যাডমিন হিসেবে লগইন করুন (আগে ইউজার প্যানেল থেকে লগইন)।'));
-  const st=h('div',{className:'mu'}),bar=h('div',{className:'bar'},h('i',{style:'width:0'}));
-  const btn=h('button',{on:{click:()=>{
-    const fd=new FormData();
-    fd.append('title',f.title.value);fd.append('adLink',f.adLink.value);fd.append('adCount',f.adCount.value);fd.append('adMin',f.adMin.value);
-    if(f.thumb.files[0])fd.append('thumb',f.thumb.files[0]);if(f.video.files[0])fd.append('video',f.video.files[0]);
-    const x=new XMLHttpRequest();x.open('POST','/api/admin/videos');btn.disabled=true;
-    x.upload.onprogress=e=>{bar.firstChild.style.width=(e.loaded/e.total*100)+'%';st.textContent='আপলোড '+Math.round(e.loaded/e.total*100)+'%'};
-    x.onload=()=>{btn.disabled=false;const j=JSON.parse(x.responseText||'{}');if(x.status==200){st.textContent='✅ যোগ হয়েছে';boot()}else st.textContent=j.error||'ব্যর্থ'};
-    x.onerror=()=>{btn.disabled=false;st.textContent='নেটওয়ার্ক ত্রুটি'};x.send(fd);
-  }}},'আপলোড করুন');
-  app.append(h('div',{className:'card'},h('div',{className:'body'},h('h3',{},'নতুন ভিডিও'),
-    fld('title','টাইটেল'),fld('thumb','থাম্বনেইল (ছবি)','file'),fld('video','ভিডিও ফাইল','file'),
-    fld('adLink','অ্যাড লিংক (https://… — Adsgram চালু থাকলে ফাঁকা রাখা যায়)','url','https://'),
+  const n=h('input',{placeholder:'অ্যাডমিন ইউজারনেম'}),p=h('input',{type:'password',placeholder:'পাসওয়ার্ড'}),m=h('div',{className:'er'});
+  app.append(h('div',{className:'card'},h('div',{className:'body'},h('h3',{},'অ্যাডমিন লগইন'),n,h('div',{style:'height:8px'}),p,h('div',{style:'height:10px'}),
+    h('button',{on:{click:async()=>{try{await J('/api/login','POST',{name:n.value.trim(),pass:p.value});boot()}catch(e){m.textContent=e.message}}}},'লগইন'),m)));
+}
+async function boot(){
+  const me=(await J('/api/me')).user;
+  if(!me||!me.admin){out.style.display='none';return loginView()}
+  out.style.display='';out.onclick=async()=>{await J('/api/logout','POST');boot()};
+  app.replaceChildren();
+  const [pend,list]=await Promise.all([J('/api/admin/pending'),J('/api/admin/videos')]);
+  const st=h('div',{className:'mu'});
+  const sel=h('select',{style:'width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit'},
+    pend.length?pend.map(p=>h('option',{value:p.id},`#${p.id} · ${p.name||'ভিডিও'} · ${Math.round(p.size/1048576)} MB · ${Math.floor(p.duration/60)}:${String(p.duration%60).padStart(2,'0')}`)):h('option',{value:''},'কোনো নতুন ভিডিও নেই'));
+  const f={},fld=(k,l,t='text',ph='')=>h('div',{},h('label',{},l),f[k]=h('input',{type:t,placeholder:ph}));
+  const btn=h('button',{disabled:!pend.length,on:{click:async()=>{
+    try{
+      if(!f.thumb.files[0])throw new Error('থাম্বনেইল ছবি দিন');
+      btn.disabled=true;st.textContent='প্রকাশ হচ্ছে…';
+      await J('/api/admin/videos','POST',{pendingId:+sel.value,title:f.title.value,thumb:await toJpeg(f.thumb.files[0]),adLink:f.adLink.value.trim(),adCount:f.adCount.value,adMin:f.adMin.value});
+      boot();
+    }catch(e){st.textContent=e.message;btn.disabled=false}
+  }}},'প্রকাশ করুন');
+  app.append(h('div',{className:'card'},h('div',{className:'body'},
+    h('h3',{},'নতুন ভিডিও প্রকাশ'),
+    h('div',{className:'mu'},'ধাপ ১: Telegram-এ বটের চ্যাটে ভিডিওটি পাঠান (বড় ফাইলও চলে)। ধাপ ২: এখানে এসে সেটি বেছে নিন।'),
+    h('label',{},'ভিডিও বেছে নিন'),sel,
+    fld('title','টাইটেল'),fld('thumb','থাম্বনেইল (ছবি)','file'),
+    fld('adLink','অ্যাড লিংক (https://… — Adsgram চালু থাকলে ফাঁকা রাখুন)','url','https://'),
     h('div',{className:'row'},fld('adCount','কয়টি অ্যাড','number','3'),fld('adMin','প্রতি অ্যাড কত মিনিট','number','0.5')),
-    h('div',{style:'height:12px'}),bar,btn,st)));
-  const list=await (await fetch('/api/admin/videos')).json();
-  app.append(h('h3',{},'সব ভিডিও ('+list.length+')'));
+    h('div',{style:'height:12px'}),btn,st)));
+  app.append(h('h3',{},'প্রকাশিত ভিডিও ('+list.length+')'));
   list.forEach(v=>{const d=h('button',{className:'d',on:{click:async()=>{
     if(d.dataset.s!=='1'){d.dataset.s='1';d.textContent='নিশ্চিত? আবার চাপুন';return}
-    await fetch('/api/admin/videos/'+v.id,{method:'DELETE'});boot()}}},'ডিলিট');
+    await J('/api/admin/videos/'+v.id,'DELETE');boot()}}},'ডিলিট');
     app.append(h('div',{className:'card',style:'margin-bottom:10px'},h('div',{className:'body'},h('h3',{},v.title),h('div',{className:'mu'},`অ্যাড: ${v.adCount}টি × ${v.adMin} মিনিট`),h('div',{style:'height:8px'}),d)))});
 }
 boot();
